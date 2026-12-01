@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Perpustakaan</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3b5bdb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rak-nobe">
+<link rel="icon" type="image/png" sizes="192x192" href="ikon/icon-192.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon-180.png">
 <style>
 :root{
   --bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dc;
@@ -126,6 +133,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .x{position:absolute;right:12px;top:8px;background:none;border:none;color:var(--muted);font-size:1.6rem;cursor:pointer;z-index:1}
 
 /* Halaman penuh buku dan halaman seri */
+.pasang{margin-left:auto;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
 .fm{max-width:760px;margin:0 auto;padding:20px 16px 48px}
 .fm h2{margin:0 0 6px}.fm .by{margin-bottom:18px}
 .fm fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 16px;padding:14px 16px 16px}
@@ -184,6 +192,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:0 16px 28px}
   <a href="#/" id="nBeranda">Beranda</a>
   <a href="#/seri" id="nSeri">Daftar Seri</a>
   <a href="#/kirim" id="nKirim">Kirim Buku</a>
+  <button type="button" id="pasang" class="pasang" hidden>Pasang aplikasi</button>
 </nav>
 
 <!-- Beranda -->
@@ -922,28 +931,53 @@ $("#tutup").onclick=()=>$("#dlg").close();
 $("#dlg").addEventListener("click",e=>{if(e.target===$("#dlg"))$("#dlg").close()});
 
 /* ---------- Muat data ---------- */
-async function muat(){
-  let teks;
-  if(CONFIG.SHEET_CSV_URL){
-    try{
-      const res=await fetch(CONFIG.SHEET_CSV_URL,{cache:"no-store"});
-      if(!res.ok) throw new Error("HTTP "+res.status);
-      teks=await res.text();
-    }catch(e){
-      $("#grid").innerHTML='<div class="empty">Gagal memuat data dari Sheet. Periksa SHEET_CSV_URL dan pastikan sheet sudah dipublikasikan sebagai CSV.</div>';
-      return;
-    }
-  }else teks=DEMO;
-
+const KUNCI_CACHE="csv_cache_v1";
+function bacaCache(){ try{ return localStorage.getItem(KUNCI_CACHE+"|"+CONFIG.SHEET_CSV_URL)||""; }catch(e){ return ""; } }
+function simpanCache(t){ try{ localStorage.setItem(KUNCI_CACHE+"|"+CONFIG.SHEET_CSV_URL,t); }catch(e){} }
+/* true jika data berhasil diterapkan */
+function terapkan(teks){
   const hasil=bangunBuku(teks,CONFIG.penandaTunggal);
   if(hasil.error){
     $("#grid").innerHTML=`<div class="empty">${esc(hasil.error)}</div>`;
     $("#count").textContent="";
-    return;
+    return false;
   }
   buku=hasil.buku; heads=hasil.heads; seriList=hasil.seriList; lepas=hasil.lepas;
   isiFilter();
   rute();
+  return true;
+}
+async function muat(){
+  if(!CONFIG.SHEET_CSV_URL){ terapkan(DEMO); return; }
+  /* Tampilkan data tersimpan lebih dulu agar cepat, lalu perbarui di belakang layar */
+  const lama=bacaCache();
+  let tampilLama=false;
+  if(lama) tampilLama=terapkan(lama);
+  try{
+    const res=await fetch(CONFIG.SHEET_CSV_URL,{cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const baru=await res.text();
+    if(baru!==lama){
+      if(terapkan(baru)) simpanCache(baru);
+    }
+  }catch(e){
+    if(!tampilLama) $("#grid").innerHTML='<div class="empty">Gagal memuat data dari Sheet. Periksa SHEET_CSV_URL dan koneksi internet.</div>';
+  }
+}
+
+/* ---------- Pemasangan sebagai aplikasi (PWA) ---------- */
+let promptPasang=null;
+const mandiri=()=>window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const iOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); promptPasang=e; if(!mandiri()) $("#pasang").hidden=false; });
+window.addEventListener("appinstalled",()=>{ promptPasang=null; $("#pasang").hidden=true; });
+if(iOS&&!mandiri()) $("#pasang").hidden=false;
+$("#pasang").onclick=async()=>{
+  if(promptPasang){ promptPasang.prompt(); await promptPasang.userChoice.catch(()=>{}); promptPasang=null; $("#pasang").hidden=true; }
+  else alert("Ketuk tombol Bagikan di Safari, lalu pilih \"Tambahkan ke Layar Utama\".");
+};
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
 
 document.title=CONFIG.judulSitus;
