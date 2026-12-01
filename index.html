@@ -142,7 +142,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .fm label i{color:#d9480f;font-style:normal}
 .fm input[type=text],.fm input[type=number],.fm input[type=url],.fm select,.fm textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;min-width:0}
 .fm textarea{min-height:110px;resize:vertical}
-.fm .dua{display:grid;grid-template-columns:1fr 130px;gap:0 12px}
+.fm .dua{display:grid;grid-template-columns:1fr 130px;gap:0 12px;align-items:start}
+@media (max-width:560px){.fm .dua{grid-template-columns:1fr}.fm{padding:16px 12px 40px}.fm fieldset{padding:10px 12px 14px}}
 .fm .cek{display:flex;flex-wrap:wrap;gap:6px 16px}.fm .cek label{display:flex;align-items:center;gap:6px;margin:4px 0;color:var(--ink)}
 .fm .hint{font-size:.8rem;color:var(--muted);margin:4px 0 0}
 .fm .pv{display:flex;gap:14px;align-items:center;margin-top:12px;padding:10px;border:1px dashed var(--line);border-radius:10px}
@@ -783,13 +784,14 @@ function bangunForm(){
     <div id="pesanForm"></div>
     <fieldset><legend>1. Seri</legend>
       <div class="dua"><div>
-        <label for="f_seri">Nama seri (kosongkan atau isi "${esc(CONFIG.penandaTunggal)}" untuk buku lepas)</label>
-        <input type="text" id="f_seri" name="seri" list="dlSeri" placeholder="Ketik, lalu pilih dari saran jika seri sudah ada">
+        <label for="f_seri">Nama seri</label>
+        <input type="text" id="f_seri" name="seri" list="dlSeri" placeholder="Ketik nama seri">
         <datalist id="dlSeri">${seriList.map(s=>`<option value="${esc(s.nama)}">`).join("")}</datalist>
       </div><div>
         <label for="f_urutan_dalam_seri">Buku ke-</label>
         <input type="number" id="f_urutan_dalam_seri" name="urutan_dalam_seri" min="1" step="1" value="1">
       </div></div>
+      <div class="hint">Pilih dari saran jika seri sudah ada, agar data terisi otomatis. Kosongkan atau isi "${esc(CONFIG.penandaTunggal)}" untuk buku lepas.</div>
       <div id="pvSeri" class="pv" hidden></div>
       <div id="dupe" class="peringatan" hidden></div>
     </fieldset>
